@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayadera Connector</title>
+<meta name="claude:search" content="Interactive prototype of an excise-stamp connector web app with fictional data. Shows orders for unique identifiers, movement documents, lists for cash registers, deactivation and reference data, with a left menu and detail screens with breadcrumbs. Light interface with black accent buttons. Similar to an admin console or ERP integration dashboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Light-only by design. Layout: soft frame > sidebar + white rounded panel (title bar, content). Accent is black. */
+:root{
+  --bg:#FFFFFF;--frame:#FFFFFF;--side:#F3F4F6;--surface:#FFFFFF;--surface2:#F6F7F8;--ink:#14171A;--ink2:#6B7280;--line:#E8EAED;
+  --accent:#111111;--accent-ink:#FFFFFF;--accent-soft:#EFF0F2;
+  --ok:#23804D;--ok-bg:#E6F5EC;--warn:#8A5A00;--warn-bg:#FCF0D2;--bad:#B3261E;--bad-bg:#FBE6E4;--info:#3A5BA8;--info-bg:#E8EEFA;--mute:#5F6872;--mute-bg:#EEF0F2;
+  color-scheme:light;--sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+aside.side{display:flex;flex-direction:column;padding:16px 10px 16px max(10px,env(safe-area-inset-left,0px));min-width:0;background:var(--side);border-right:1px solid var(--line)}
+.org{padding:4px 10px 12px}
+.logo{display:block;width:100%;max-width:180px;height:auto}
+.org span{display:block;margin-top:6px;font-size:12px;color:var(--ink2);font-weight:500}.org span{color:var(--ink2);font-size:12px}
+nav#nav{flex:1}
+nav#nav h6{margin:16px 10px 4px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--ink2);font-weight:500}
+nav#nav button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:10px;cursor:pointer;color:var(--ink)}
+nav#nav button svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--ink2)}
+nav#nav button:hover{background:#E8EAED}
+nav#nav button[aria-current=page]{background:var(--surface);font-weight:500;box-shadow:0 0 0 1px var(--line)}
+nav#nav button[aria-current=page] svg{color:var(--ink)}
+nav#nav .grow{flex:1}
+.user{display:flex;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--line);margin-top:10px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:600}
+.user b{display:block;font-size:13px}.user span{color:var(--ink2);font-size:12px}
+.panel{background:var(--surface);min-width:0;display:flex;flex-direction:column}
+.phead{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--line)}
+.phead h1{font-size:19px;margin:0;font-weight:600}
+.sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface2)}
+.seg button{border:0;background:transparent;padding:7px 14px;cursor:pointer;color:var(--ink2);font-weight:500}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;flex:none;border:1.5px solid #9AA3AB;border-radius:5px;background:#fff;cursor:pointer;display:inline-grid;place-content:center;vertical-align:middle}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding:20px 24px 40px;min-width:0}
+.sub{color:var(--ink2);margin:0 0 16px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;font-size:13px;color:var(--ink2)}
+.crumbs button{border:0;background:transparent;padding:0;cursor:pointer;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.crumbs button:hover{color:var(--ink)}
+.crumbs [aria-current=page]{color:var(--ink);font-weight:500}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 16px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--ink2)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.demo{border-style:dashed;color:var(--ink2)}
+.btn.sm{padding:5px 12px;font-size:13px;background:var(--accent-soft);border-color:transparent}
+.btn.sm.pri{background:var(--accent)}
+.btn.sm.demo{background:transparent;border:1px dashed var(--line)}
+.pill{display:inline-block;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:500;white-space:nowrap}
+.s-Чернетка,.s-Очікує,.s-mute{background:var(--mute-bg);color:var(--mute)}
+.s-Схвалено,.s-Закрито,.s-Опрацьовано,.s-ok{background:var(--ok-bg);color:var(--ok)}
+.s-Передано,.s-Відскановано,.s-Надіслано,.s-info{background:var(--info-bg);color:var(--info)}
+.s-Відхилено{background:var(--bad-bg);color:var(--bad)}
+.s-Підписано,.s-Поданий{background:var(--info-bg);color:var(--info)}
+.s-Активовано,.s-Сплачено,.s-Синхронізовано{background:var(--ok-bg);color:var(--ok)}
+.s-Деактивовано,.s-Неподаний,.s-Не{background:var(--mute-bg);color:var(--mute)}
+.s-warn{background:var(--warn-bg);color:var(--warn)}
+.ph{font-size:11px;font-family:var(--mono);background:var(--warn-bg);color:var(--warn);border-radius:5px;padding:1px 6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:16px;align-items:start}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{background:var(--surface2);text-align:left;font-weight:500;font-size:13px;color:var(--ink2);padding:11px 14px;white-space:nowrap}
+td{padding:14px;border-top:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--surface2)}
+tr.sel td{background:var(--accent-soft)}
+.mono{font-family:var(--mono);font-size:13px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--ink2)}
+.f input,.f select,.f textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink)}
+.f input:focus,.f select:focus,.f textarea:focus,.btn:focus-visible,nav#nav button:focus-visible,.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.f .hint{font-size:11px}
+.f select,select{appearance:none;-webkit-appearance:none;padding-right:40px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2314171A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.fields .wide{grid-column:1/-1}
+.lt{display:flex;align-items:center;gap:8px}
+.src{font-size:11px;font-family:var(--sans);color:var(--ink2);background:var(--mute-bg);border-radius:5px;padding:0 6px}
+.missing input,.missing select{border-color:var(--bad)}
+.missing .hint{color:var(--bad)}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px}
+.note.info{background:var(--info-bg);color:var(--info)}
+.sum dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 12px}
+.sum dt{color:var(--ink2)}.sum dd{margin:0;font-weight:600;text-align:right}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.tabs button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 16px;cursor:pointer;color:var(--ink);font-weight:500}
+.tabs button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink2);opacity:.5}
+.tabs button[aria-selected=true]{background:var(--accent-soft);border-color:var(--ink2)}
+.tabs button[aria-selected=true]::before{background:var(--ink);opacity:1}
+.chev{display:inline-block;width:7px;height:7px;border-right:1.5px solid var(--ink2);border-bottom:1.5px solid var(--ink2);transform:rotate(-45deg);margin-right:12px;transition:transform .15s}
+.chev.open{transform:rotate(45deg)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.steps li{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);font-size:12px}
+.steps li b{display:block;font-size:13px;margin-bottom:3px}
+.steps li.done{border-color:transparent;background:var(--ok-bg)}
+.steps li.cur{border:1.5px solid var(--ink2)}
+.steps li.todo{color:var(--ink2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;z-index:40;max-width:90vw}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  aside.side{padding:8px max(8px,env(safe-area-inset-left,0px));border-right:0;border-bottom:1px solid var(--line)}.org{display:none}
+  nav#nav{display:flex;overflow-x:auto;gap:4px;flex:none}
+  nav#nav h6{display:none}nav#nav button{white-space:nowrap;width:auto}
+  .phead,main{padding-left:16px;padding-right:16px}
+  .grid2,  }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;color:var(--ink2);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.hdr-r{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.op{display:flex;flex-direction:column;line-height:1.25;text-align:right}
+.op span{font-size:11px;color:var(--ink2)}.op b{font-size:13px;font-weight:600}
+.prof{position:relative}
+.pbtn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 14px 4px 4px;cursor:pointer;font-weight:500}
+.pbtn:hover{border-color:var(--ink2)}
+.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:230px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(20,23,26,.12);z-index:30}
+.menu[hidden]{display:none}
+.menu .who{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.menu .who b{display:block}.menu .who span{font-size:12px;color:var(--ink2)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:8px 10px;cursor:pointer}
+.menu button:hover{background:var(--accent-soft)}
+.tag{display:inline-block;margin-top:4px;font-size:11px;color:var(--ink2);background:var(--mute-bg);border-radius:5px;padding:1px 7px;white-space:nowrap}
+.subtxt{font-size:12px;color:var(--ink2)}
+.sec{margin:20px 0 8px;font-size:15px;font-weight:600}
+.ro{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font-size:14px;color:var(--ink)}
+.chips{display:flex;gap:20px;flex-wrap:wrap;margin:0 0 14px;align-items:center;color:var(--ink2)}
+.kv>div{padding:12px 0;border-top:1px solid var(--line)}
+.kv>div:first-of-type{border-top:0}
+.kv small{display:block;font-size:12px;color:var(--ink2);margin-bottom:2px}
+tr.child td{background:var(--surface2)}
+tr.child td:first-child{padding-left:44px}
+.scroll th.n:first-child,.scroll td.n:first-child{width:72px}
+.scroll{max-height:440px;overflow:auto;margin-bottom:24px}
+.lnk{border:0;background:transparent;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.bar select{border:1px solid var(--line);background-color:var(--surface);border-radius:10px;padding:8px 12px}
+.cols{align-items:start}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <aside class="side" id="side">
+    <div class="org"><svg class="logo" viewBox="0 0 1800 168" role="img" aria-label="Bayadera" fill="#ED2C50"><path d="M294.7,102.9h-60.8l30.4-75,30.4,75h0ZM292.5,0h-56.2l-67,164.6h39.4l14.9-38.5h81.6l14.9,38.5h39.4L292.5,0h0Z"/><polygon points="476.1 0 424.1 78.6 372.1 0 328.4 0 404.6 114.9 404.6 164.6 443.6 164.6 443.6 114.9 519.8 0 476.1 0"/><path d="M614.5,102.9h-60.8l30.4-75,30.4,75h0ZM612.2,0h-56.2l-67,164.6h39.4l14.9-38.5h81.6l14.9,38.5h39.4L612.3,0h0Z"/><path d="M819.6,82.3c0,10.6-1.4,19.7-4.3,27.1h0c-2.7,7.4-6.4,13.6-11,18.4-4.6,4.6-10.2,8.1-16.4,10.3-6.3,2.1-13.2,3.2-20.5,3.2h-38.7V23.2h38.7c7.3,0,14.1,1.2,20.5,3.5,6.3,2.1,11.8,5.5,16.4,10.3,4.6,4.6,8.3,10.7,11,18.1,2.9,7.5,4.3,16.6,4.3,27.1h0ZM854.1,46.9c-4.6-10.4-11.1-19.1-19.4-26-8.1-6.9-18.1-12.1-29.6-15.5C793.9,1.8,781.2,0,767.4,0h-77.8v164.6h77.8c13.8,0,26.5-1.7,37.8-5.1,11.5-3.6,21.5-8.9,29.6-15.7,8.3-6.9,14.9-15.6,19.4-25.8,4.5-10.3,6.8-22.3,6.8-35.6s-2.3-25.3-6.8-35.4h0,0Z"/><polygon points="1023.7 23.3 1023.7 0 879.5 0 879.5 164.6 1023.7 164.6 1023.7 141.4 918.6 141.4 918.6 92.3 1001.1 92.3 1001.1 69 918.6 69 918.6 23.3 1023.7 23.3"/><path d="M1158.7,58.6c0,12.2-2.9,21.2-8.8,26.9-5.8,5.6-14.4,8.4-25.4,8.4h-45.5V23.3h45.5c11,0,19.5,2.9,25.4,8.6,5.8,5.5,8.8,14.5,8.8,26.7h0ZM1166.7,109.5c10.1-4.5,18.1-10.7,23.7-18.6,6.4-8.8,9.6-19.7,9.6-32.4s-1.8-17.5-5.3-24.7c-3.5-7.4-8.6-13.6-15.1-18.5-6.5-5.1-14.5-8.9-23.9-11.4C1146.6,1.3,1136.1,0,1124.6,0h-84.5v164.6h39.1v-47.5h47.9l33.2,47.5h45l-38.5-55.1h0Z"/><path d="M1331.3,102.9h-60.8l30.4-75,30.4,75h0ZM1329,0h-56.2l-67,164.6h39.4l14.9-38.5h81.6l14.9,38.5h39.4L1329,0h0Z"/><path d="M152.9,90.1c-4.9-5.1-11.2-9.1-18.9-11.7,5.4-2.8,9.8-6.3,13.1-10.6,4.9-6.4,7.4-14.1,7.4-22.7s-1.5-12.9-4.4-18.4c-2.9-5.6-7.5-10.4-13.4-14.3-5.9-4-13.4-7-22.3-9C105.7,1.1,95.3,0,83.5,0H3.5v164.6h86.8c24.8,0,43.3-4.2,54.9-12.3,12.1-8.6,18.3-20.3,18.3-34.9s-3.6-20.2-10.6-27.3ZM83.5,23.3c10.1,0,17.6,2,22.5,5.9,4.8,3.6,7.1,8.8,7.1,15.8,0,16.4-9.4,24-29.6,24h-40.9V23.3s40.9,0,40.9,0ZM114.4,135.2c-5.5,4.1-13.6,6.2-24.1,6.2h-47.7v-49.1h47.7c10.5,0,18.6,2.1,24.1,6.4,5.2,3.9,7.8,10.1,7.8,18.7s-2.6,13.9-7.8,17.8h0Z"/><path d="M1735.2,102.9h-60.8l30.4-75,30.4,75h0ZM1733,0h-56.2l-67,164.6h39.4l14.9-38.5h81.6l14.9,38.5h39.4L1733,0h0Z"/><rect x="1407.4" y="132.7" width="31.9" height="32"/><path d="M1576.3,0v91.5c0,24.3-19.7,44-43.9,44s-43.9-19.7-43.9-44V0h-39.5v88c0,43.4,35.2,78.7,78.5,78.7h9.8c43.3,0,78.5-35.3,78.5-78.7V0h-39.5,0Z"/></svg><span>Connector</span></div>
+    <nav id="nav" aria-label="Розділи"></nav>
+  </aside>
+  <section class="panel">
+    <header class="phead">
+      <h1 id="ptitle"></h1><div class="sp"></div>
+      <div class="hdr-r">
+        <div class="op"><span>Економічний оператор</span><b>ТОВ «Зразок-Продукт»</b></div>
+        <div class="seg" role="group" aria-label="Мова інтерфейсу"><button data-act="lang" data-v="uk" aria-pressed="true">UA</button><button data-act="lang" data-v="en" aria-pressed="false">EN</button></div>
+        <div class="prof"><button class="pbtn" data-act="menu" aria-haspopup="true"><span class="av">ІП</span>Іван Петренко</button>
+          <div class="menu" id="pmenu" hidden><div class="who"><b>Іван Петренко</b><span>Технолог · ТОВ «Зразок-Продукт»</span></div><button data-act="logout">Вийти</button></div></div>
+      </div>
+    </header>
+    <main id="main"></main>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const fmt=n=>Number(n).toLocaleString('uk-UA');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=(n,l)=>String(n).padStart(l,'0');
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return h>10&&h<15?c:m===1?a:m>1&&m<5?b:c};
+
+/* ---------- Довідкові дані (вигадані) ---------- */
+const UK=['2208 60 11 00','2208 90 56 00','2208 20 40 00','2208 30 82 00'];
+const REGIMES=['Вироблений в Україні','Імпортований'];
+const SKU={'Горілка «Тест» 0,5 л':'13777878','Горілка «Тест» 0,7 л':'13777885','Настоянка «Тест» 0,5 л':'13777892','Бренді «Зразок» 0,7 л':'13777908','Горілка «Тест» 1 л':'13777915','Віскі «Зразок» 0,7 л':'13777922'};
+const WAYBILLS=[
+ {id:'ВН-00231',to:'Склад Дніпро-2',lines:[['Горілка «Тест» 0,5 л',1200],['Горілка «Тест» 0,7 л',600]]},
+ {id:'ВН-00232',to:'Склад Харків-1',lines:[['Настоянка «Тест» 0,5 л',900]]}];
+const AED_TYPES=['АЕД 1','АЕД 2','АЕД 3','АЕД 4'];
+const OBJECTS=['UA03, Львівська обл., м. Львів, вул. Тестова, 1','UA05, Київська обл., м. Київ, вул. Зразкова, 12','UA07, Харківська обл., м. Харків, вул. Прикладна, 5'];
+const CPTY=[
+ {n:'Fabrica Test S.A.',c:[['IMP-2026/14','31.12.2027'],['IMP-2026/21','31.12.2027']]},
+ {n:'Distillerie Exemple',c:[['IMP-2026/09','30.06.2027']]}];
+const RECV={name:'ТОВ «Зразок-Дистрибуція»',code:'12345670'};
+const L=(a,b)=>({a,batches:b.map(([n,q,s])=>({b:n,q,s}))});
+const lq=l=>l.batches.reduce((x,b)=>x+b.q,0),ls=l=>l.batches.reduce((x,b)=>x+b.s,0);
+const tot=d=>d.lines.reduce((a,l)=>a+lq(l),0);
+
+/* ---------- Стан ---------- */
+const S={
+ pos:[
+  {po:'0041769782',kind:'prod',name:'Горілка «Тест» 0,5 л',vol:48000,ordered:50000,stage:7,status:'Схвалено',start:'15.12.2026',place:'Україна',f:{uk:'2208 60 11 00',regime:'Вироблений в Україні',cap:'0,500',abv:'40,00'},msgs:[{no:'AA15-2026-001235',n:30000,status:'Схвалено'},{no:'AA15-2026-001237',n:20000,status:'Схвалено'}],rej:12},
+  {po:'0041769783',kind:'prod',name:'Горілка «Тест» 0,7 л',vol:23000,ordered:25000,stage:3,status:'Схвалено',start:'16.12.2026',place:'Україна',f:{uk:'2208 60 11 00',regime:'Вироблений в Україні',cap:'0,700',abv:'40,00'},msgs:[{no:'AA15-2026-001236',n:25000,status:'Схвалено'}],rej:0},
+  {po:'0041769784',kind:'prod',name:'Настоянка «Тест» 0,5 л',vol:12000,ordered:12000,stage:0,status:'Чернетка',start:'18.12.2026',place:'Україна',f:{uk:'2208 90 56 00',regime:'',cap:'0,500',abv:''},msgs:[],rej:0},
+  {po:'0041769785',kind:'prod',name:'Горілка «Тест» 1 л',vol:38000,ordered:40000,stage:0,status:'Підписано',start:'19.12.2026',place:'Україна',f:{uk:'2208 60 11 00',regime:'Вироблений в Україні',cap:'1,000',abv:'40,00'},msgs:[{no:'AA15-2026-001238',n:40000,status:'Підписано'}],rej:0},
+  {po:'0041769786',kind:'prod',name:'Горілка «Тест» 1 л',vol:98000,ordered:100000,stage:0,status:'Відхилено еАкцизом',start:'20.12.2026',place:'Україна',f:{uk:'2208 60 11 00',regime:'Вироблений в Україні',cap:'1,000',abv:'40,00'},msgs:[{no:'AA15-2026-001239',n:100000,status:'Відхилено еАкцизом'}],rej:0},
+  {po:'0041770011',kind:'imp',ship:'ІМП-2026-014',name:'Бренді «Зразок» 0,7 л',vol:30000,ordered:30000,stage:3,status:'Схвалено',start:'17.12.2026',place:'Грузія',f:{uk:'2208 20 40 00',regime:'Імпортований',cap:'0,700',abv:'38,00'},cpty:'Fabrica Test S.A.',contract:'IMP-2026/14',ap:'Розподілено',impQty:'30000',msgs:[{no:'AA15-2026-001301',n:30000,status:'Схвалено'}],rej:0},
+  {po:'0041770012',kind:'imp',ship:'ІМП-2026-021',name:'Віскі «Зразок» 0,7 л',vol:18000,ordered:0,stage:0,status:'Чернетка',start:'22.12.2026',place:'Шотландія',f:{uk:'2208 30 82 00',regime:'Імпортований',cap:'0,700',abv:'40,00'},cpty:'Distillerie Exemple',contract:'IMP-2026/09',ap:'Не розподілено',impQty:'',msgs:[],rej:0}],
+ ships:[
+  {id:'ІМП-2026-014',cpty:'Fabrica Test S.A.',contract:'IMP-2026/14',intent:'Поданий',tax:'Сплачено'},
+  {id:'ІМП-2026-021',cpty:'Distillerie Exemple',contract:'IMP-2026/09',intent:'Неподаний',tax:'Не сплачено'}],
+ docs:[
+  {id:'АЕД-0412',dir:'out',type:'АЕД 1',partner:'Склад Дніпро-2',ref:'ВН-00228',status:'Очікує сканування',scanDone:false,msg:'',obj:'',lines:[L('Горілка «Тест» 0,5 л',[['П-26-0412-1',400,0],['П-26-0412-2',400,0]]),L('Горілка «Тест» 0,7 л',[['П-26-0413-1',400,0]])]},
+  {id:'АЕД-0415',dir:'out',type:'АЕД 1',partner:'Склад Харків-1',ref:'ВН-00224',status:'Чернетка',scanDone:true,msg:'AA15-2026-002118',obj:OBJECTS[2],lines:[L('Настоянка «Тест» 0,5 л',[['П-26-0398-1',500,500],['П-26-0398-2',400,350]])]},
+  {id:'ОВП2-0008',dir:'out',type:'ОВП 2',partner:'Завод 1 → Склад Київ-3',ref:'ВИП-004498',status:'Підписано',scanDone:true,msg:'AA15-2026-002111',obj:OBJECTS[1],lines:[L('Горілка «Тест» 0,5 л',[['П-26-0402-1',1200,1200]])]},
+  {id:'АЕД-0409',dir:'out',type:'АЕД 1',partner:'Склад Одеса-1',ref:'ВН-00219',status:'Схвалено',scanDone:true,msg:'AA15-2026-002104',obj:OBJECTS[1],lines:[L('Горілка «Тест» 0,5 л',[['П-26-0391-1',600,600]])]},
+  {id:'АЕД-0377',dir:'in',type:'АЕД 1',partner:'Склад Київ-3',ref:'з еАкцизу',status:'Очікує сканування',scanDone:false,msg:'AA15-2026-002090',lines:[L('Настоянка «Тест» 0,5 л',[['П-26-0377-1',500,0]])]},
+  {id:'АЕД-0371',dir:'in',type:'АЕД 1',partner:'Завод Біла Церква',ref:'з еАкцизу',status:'Очікує підписання',scanDone:true,msg:'AA15-2026-002072',lines:[L('Горілка «Тест» 0,7 л',[['П-26-0371-1',1000,1000]])]},
+  {id:'ОВП1-0021',dir:'in',type:'ОВП 1',partner:'Митниця',ref:'ІМП-001190',status:'Підписано отримувачем',scanDone:true,msg:'AA15-2026-002060',mrn:'26UA00000000000001',intents:'А25-1 від 12.11.2026',lines:[L('Бренді «Зразок» 0,7 л',[['П-26-0021-1',1200,1200],['П-26-0021-2',1200,1200]])]},
+  {id:'АЕД-0366',dir:'in',type:'АЕД 1',partner:'Склад Харків-1',ref:'з еАкцизу',status:'Відхилено отримувачем',scanDone:true,msg:'AA15-2026-002051',lines:[L('Горілка «Тест» 0,5 л',[['П-26-0366-1',700,640]])]}],
+ deact:{protocols:[{id:'ПС-D-0031',wh:'Склад Львів-1',n:14},{id:'ПС-D-0032',wh:'Склад Київ-3',n:6}],sel:[],msgs:[{id:'ДЕА-0004',reason:'Пошкодження упаковки при транспортуванні',n:20,status:'Схвалено'}],form:null},
+ rro:[{id:'РРО-0105',wh:'Склад Львів-1',n:240,date:'26.11.2026'},{id:'РРО-0106',wh:'Склад Харків-1',n:96,date:'27.11.2026'}],
+ sel:{po:'0041769782',ship:'',doc:null,rro:null,dp:null},
+ tab:{ord:'po',move:'out',refs:'prod'},docNew:null,rejOpen:false,pf:{prod:'',batch:'',open:{}},openCp:{},
+ roles:[{r:'Технолог',g:'BG-Production',p:[1,0,0,1,0]},{r:'Комірник',g:'BG-Warehouse',p:[0,1,0,1,0]},{r:'Оператор імпорту',g:'BG-Import',p:[0,1,1,1,0]},{r:'Адміністратор',g:'BG-Admin',p:[1,1,1,1,1]}]};
+
+/* ---------- Навігація ---------- */
+const NAV=[['Виробництво',[['orders','Замовлення УІ']]],['Переміщення',[['move','Вихідні та вхідні']]],['Інше',[['deact','Деактивація','Ф2'],['rro','Списки для РРО']]],['Загальне',[['refs','Довідники'],['admin','Адміністрування']]]];
+const SUB={po:'orders',ship:'orders',doc:'move','rro-d':'rro',dproto:'deact'};
+const route=()=>{const h=(location.hash||'#orders').slice(1);return SUB[h]||NAV.flatMap(g=>g[1]).some(x=>x[0]===h)?h:'orders'};
+const go=r=>{location.hash='#'+r};
+function renderNav(){
+ const r=route(),active=SUB[r]||r;
+ $('#nav').innerHTML=NAV.map(([g,items])=>`<h6>${g}</h6>`+items.map(([k,l,p])=>`<button data-act="nav" data-to="${k}" ${k===active?'aria-current="page"':''}>${ic(k)}<span>${l}</span>${p?`<span class="ph">${p}</span>`:''}</button>`).join('')).join('');
+}
+const ICONS={"orders":"<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6M9 12h6M9 16h4\"/>","move":"<path d=\"M4 8h14l-3-3M20 16H6l3 3\"/>","deact":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M6.5 6.5l11 11\"/>","rro":"<path d=\"M5 6h14M5 12h14M5 18h9\"/>","refs":"<path d=\"M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z\"/>","admin":"<circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a3 3 0 100-6M21 20c0-2.5-1.6-4.6-4-5.5\"/>"};
+const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]||''}</svg>`;
+const badge=(s,c)=>`<span class="pill ${c||'s-'+esc(s.split(' ')[0])}">${esc(s)}</span>`;
+const crumbs=(items,cur)=>`<nav class="crumbs" aria-label="Хлібні крихти">${items.map(([l,r])=>`<button data-act="nav" data-to="${r}">${esc(l)}</button><span aria-hidden="true">/</span>`).join('')}<span aria-current="page">${esc(cur)}</span></nav>`;
+const tag=p=>`<span class="tag">${p.kind==='imp'?'Імпорт':'Виробництво в Україні'}</span>`;
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
+const opt=(arr,v)=>`<option value="">Оберіть…</option>`+arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+const codes=(n,seed,st)=>{let r='';for(let i=1;i<=n;i++)r+=`<tr><td class="n">${i}</td><td class="mono">${'01046000'+pad(seed+i*7,8)}</td><td>${st(i)}</td></tr>`;return r};
+
+/* ---------- Замовлення УІ ---------- */
+const STAGES=['Замовлення схвалено','УІ отримано','Передано на друк','Зчитано камерами','УГІ сформовано','УГІ внесено в еАкциз','ЕМ активовано'];
+function poCalc(p){const rej=Math.round(p.ordered*.0008),read=p.stage>=4?p.ordered-rej:0;return{printed:p.stage>=3?p.ordered:0,read,rej:p.stage>=4?rej:0,ugi:p.stage>=5?Math.floor(read/12):0,act:p.stage>=7?read:0,used:p.stage>=4?read:0}}
+const msgCell=p=>p.msgs.length?esc(p.msgs[0].no)+(p.msgs.length>1?` <span class="subtxt">+${p.msgs.length-1}</span>`:''):'—';
+function poGrid(){
+ const rows=S.pos.map(p=>{const c=poCalc(p);return `<tr class="click" data-act="po-open" data-id="${p.po}"><td><span class="mono">${p.po}</span><div>${tag(p)}</div></td><td class="mono">${msgCell(p)}</td><td>${esc(p.name)}</td><td class="mono">${p.f.uk}</td><td>${esc(p.place)}</td><td class="n">${fmt(p.vol)}</td><td class="n">${p.ordered?fmt(p.ordered):'—'}</td><td class="n">${fmt(c.used)}</td><td class="n">${p.ordered?fmt(p.ordered-c.used):'—'}</td><td class="n">${fmt(c.act)}</td><td class="n">${p.stage>=5?fmt(c.ugi):'—'}</td><td>${badge(p.status)}</td><td>${p.start}</td></tr>`}).join('');
+ return `<div class="tablewrap"><table style="min-width:1280px"><thead><tr><th>Виробничий ордер</th><th>Номер повідомлення</th><th>Власна назва товару</th><th>Код УКТ ЗЕД</th><th>Місце виробництва</th><th class="n">Обсяг ордера, УІ</th><th class="n">Замовлено УІ</th><th class="n">Використано УІ</th><th class="n">Залишок УІ</th><th class="n">Активовано УІ</th><th class="n">УГІ</th><th>Статус</th><th>Плановий старт</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+const intentB=s=>badge(s,s==='Поданий'?'s-Поданий':'s-Неподаний');
+const taxB=s=>badge(s,s==='Сплачено'?'s-Сплачено':'s-warn');
+function shipGrid(){
+ const rows=S.ships.map(s=>`<tr class="click" data-act="ship-open" data-id="${s.id}"><td class="mono">${s.id}</td><td>${esc(s.cpty)}</td><td class="mono">${esc(s.contract)}</td><td class="n">${S.pos.filter(p=>p.ship===s.id).length}</td><td>${intentB(s.intent)}</td><td>${taxB(s.tax)}</td></tr>`).join('');
+ return `<div class="tablewrap"><table style="min-width:0"><thead><tr><th>Номер імпортної поставки</th><th>Контрагент</th><th>Контракт</th><th class="n">Виробничих ордерів</th><th>Намір на ввезення</th><th>Акцизний податок</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function vOrders(){
+ const t=S.tab.ord,T={po:'Виробничі ордери',ship:'Імпортні поставки'};
+ return `<h1>Замовлення УІ</h1><p class="sub">Виробництво в Україні та імпорт · повідомлення на формування УІ, хід використання УІ й УГІ</p>
+ <div class="tabs" role="tablist">${Object.entries(T).map(([k,l])=>`<button role="tab" aria-selected="${k===t}" data-act="ord-tab" data-v="${k}">${l}</button>`).join('')}</div>${t==='po'?poGrid():shipGrid()}`;
+}
+function vShip(){
+ const sh=S.ships.find(x=>x.id===S.sel.ship)||S.ships[0],list=S.pos.filter(p=>p.ship===sh.id);
+ const rows=list.map(p=>`<tr class="click" data-act="po-open" data-id="${p.po}"><td class="mono">${p.po}</td><td>${esc(p.name)}</td><td class="n">${p.ordered?fmt(p.ordered):'—'}</td><td class="mono">${msgCell(p)}</td><td>${badge(p.status)}</td></tr>`).join('');
+ return `${crumbs([['Замовлення УІ','orders']],'Поставка '+sh.id)}<h1>Імпортна поставка ${sh.id}</h1><p class="sub">${esc(sh.cpty)} · контракт ${esc(sh.contract)}</p>
+ <div class="chips"><span>Намір на ввезення: ${intentB(sh.intent)}</span><span>Акцизний податок: ${taxB(sh.tax)}</span></div>
+ ${sh.tax!=='Сплачено'?'<div class="note">Намір на ввезення не створюється, доки акцизний податок не сплачено.</div>':''}
+ <h3 class="sec" style="margin-top:0">Виробничі ордери поставки</h3>
+ <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Виробничий ордер</th><th>Власна назва товару</th><th class="n">Замовлено УІ</th><th>Номер повідомлення</th><th>Статус</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- Ордер ---------- */
+const reqKeys=p=>['uk','regime','cap','abv'];
+const pval=(p,k)=>k==='impQty'?p.impQty:p.f[k];
+const poValid=p=>reqKeys(p).every(k=>String(pval(p,k)).trim())&&(p.kind!=='imp'||String(p.impQty).trim());
+function vPo(){
+ const p=S.pos.find(x=>x.po===S.sel.po)||S.pos[0],c=poCalc(p),imp=p.kind==='imp',edit=p.status==='Чернетка',valid=poValid(p);
+ const miss=(k)=>edit&&!String(pval(p,k)).trim();
+ const fld=(k,label,html)=>`<label class="f ${miss(k)?'missing':''}"><span class="lt">${label}</span>${edit?html:`<div class="ro">${esc(pval(p,k))||'—'}</div>`}${miss(k)?'<span class="hint">1С не передала значення, заповніть вручну</span>':''}</label>`;
+ const ro=(label,v)=>`<label class="f"><span class="lt">${label}</span><div class="ro">${esc(v)||'—'}</div></label>`;
+ const steps=STAGES.map((n,i)=>{const t=i===2?`передано ${fmt(c.printed)}`:i===3?`зчитано ${fmt(c.read)}, не нанесено ${fmt(c.rej)}`:i===4?`УГІ ${fmt(c.ugi)}`:i===5?(p.stage>5?(p.rej?`прийнято, відхилено ${p.rej}`:'прийнято'):'очікує'):i===6?`активовано ${fmt(c.act)}`:p.stage>i?'виконано':'очікує';return `<li class="${p.stage>i?'done':p.stage===i?'cur':'todo'}"><b>${i+1}. ${n}</b>${t}</li>`}).join('');
+ const msgs=p.msgs.length?p.msgs.map(m=>`<tr><td class="mono">${esc(m.no)}</td><td class="n">${fmt(m.n)}</td><td>${badge(m.status)}</td></tr>`).join(''):`<tr><td colspan="3" style="color:var(--ink2)">Повідомлень на формування УІ ще немає</td></tr>`;
+ const rejBtn=p.rej&&p.stage>5?`<div class="bar"><button class="btn" data-act="rej-toggle">${S.rejOpen?'Сховати':'Переглянути'} відхилені УГІ (${p.rej})</button></div>`:'';
+ const rejList=rejBtn&&S.rejOpen?`<h3 class="sec">Відхилені УГІ</h3><div class="tablewrap scroll"><table style="min-width:0"><thead><tr><th class="n">№</th><th>Код УГІ</th><th>Статус</th></tr></thead><tbody>${codes(p.rej,Number(p.po.slice(-4))*100,()=>badge('Відхилено еАкцизом'))}</tbody></table></div>`:'';
+ const crumb=imp?crumbs([['Замовлення УІ','orders'],['Поставка '+p.ship,'ship']],'Ордер '+p.po):crumbs([['Замовлення УІ','orders']],'Ордер '+p.po);
+ const data=`<div class="card" style="margin:0 0 16px"><h3 class="sec" style="margin:0 0 4px">Дані ордера</h3><p class="sub" style="margin:0 0 12px">${edit?'Дані з виробничого ордера 1С. Червоним підсвічено поля, яких 1С не передала.':'Дані з виробничого ордера 1С.'}</p><div class="fields">
+ ${fld('uk','УКТ ЗЕД',`<select data-pf="uk">${opt(UK,p.f.uk)}</select>`)}
+ ${fld('regime','Режим оподаткування',`<select data-pf="regime">${opt(REGIMES,p.f.regime)}</select>`)}
+ ${ro('Місце (країна) виробництва',p.place)}
+ ${fld('cap','Місткість тари, л',`<input data-pf="cap" value="${esc(p.f.cap)}" inputmode="decimal">`)}
+ ${fld('abv','Вміст спирту етилового, %',`<input data-pf="abv" value="${esc(p.f.abv)}" inputmode="decimal">`)}
+ ${imp?'':ro('Кількість УІ, шт',fmt(p.ordered))}</div>
+ ${imp?`<h3 class="sec">Підготовка до ввезення</h3><p class="sub" style="margin:0 0 12px">Контрагент, контракт і розподіл АП надходять з еАкцизу, їх змінити не можна. Кількість вказується вручну.</p><div class="fields">${ro('Контрагент',p.cpty)}${ro('Контракт',p.contract)}${ro('Розподіл АП',p.ap)}${fld('impQty','Кількість УІ, шт',`<input data-pf="impQty" value="${esc(p.impQty)}" inputmode="numeric">`)}</div>`:''}</div>`;
+ return `${crumb}<h1>Ордер ${p.po}</h1><p class="sub">${esc(p.name)} · ${tag(p)} · ${badge(p.status)}</p>
+ <div class="bar"><button class="btn" data-act="nav" data-to="orders">← До списку</button><button class="btn" data-act="po-dl" ${p.stage>=2?'':'disabled'}>Завантажити УІ</button>${edit?`<button class="btn pri" id="po-sign" data-act="po-sign" ${valid?'':'disabled'}>Підписати в еАкцизі</button>`:''}<button class="btn demo" data-act="po-next" ${p.stage>=7||p.status==='Чернетка'||p.status==='Відхилено еАкцизом'?'disabled':''} title="Демо: перейти до наступного етапу">Демо: наступний етап</button></div>
+ ${edit&&!valid?'<div class="note" id="po-note">Заповніть підсвічені поля. Поки валідація не пройдена, підписання заблоковане.</div>':''}
+ ${data}
+ <ol class="steps">${steps}</ol>${rejBtn}${rejList}
+ <div class="cols"><div><h3 class="sec" style="margin-top:0">Повідомлення на формування УІ</h3><div class="tablewrap"><table style="min-width:0"><thead><tr><th>Повідомлення</th><th class="n">Кількість УІ</th><th>Статус</th></tr></thead><tbody>${msgs}</tbody></table></div></div>
+ <div class="card sum"><h3 style="margin:0 0 10px;font-size:15px">Порівняння зі списком на друк</h3><dl><dt>Передано на друк</dt><dd>${fmt(c.printed)}</dd><dt>Зчитано камерами</dt><dd>${fmt(c.read)}</dd><dt>Не нанесено</dt><dd>${fmt(c.rej)}</dd><dt>Активовано УІ</dt><dd>${fmt(c.act)}</dd></dl></div></div>`;
+}
+
+/* ---------- Переміщення ---------- */
+const TABS={out:'Вихідні',in:'Вхідні'};
+function vMove(){
+ const t=S.tab.move,docs=S.docs.filter(d=>d.dir===t);
+ const rows=docs.map(d=>`<tr class="click" data-act="doc-open" data-id="${d.id}"><td class="mono">${d.id}</td><td>${d.type}</td><td>${esc(d.partner)}</td><td class="mono">${esc(d.ref)}</td><td class="n">${fmt(tot(d))}</td><td>${badge(d.status)}</td></tr>`).join('');
+ let create='';
+ if(t==='out'&&S.docNew){const N=S.docNew,w=WAYBILLS.find(x=>x.id===N.wb);create=`<div class="card" style="margin:0 0 14px"><div class="fields"><label class="f">Вихідна накладна з ERP<select data-act="wb">${`<option value="">Оберіть накладну…</option>`+WAYBILLS.map(x=>`<option value="${x.id}" ${x.id===N.wb?'selected':''}>${x.id} · ${x.to}</option>`).join('')}</select></label>
+ <label class="f">Тип АЕД<select data-act="aedtype">${opt(AED_TYPES,N.type)}</select><span class="hint">Перелік типів уточнюється (WBS 81)</span></label>
+ ${w?`<div class="wide"><b>Позиції з накладної (підтягнуто автоматично)</b><br>${w.lines.map(l=>`${esc(l[0])} — ${fmt(l[1])} шт`).join('<br>')}</div>`:''}</div>
+ <div class="bar" style="margin:12px 0 0"><button class="btn" data-act="doc-new-x">Скасувати</button><button class="btn pri" data-act="doc-new-ok" ${w&&N.type?'':'disabled'}>Створити АЕД</button></div></div>`}
+ return `<h1>Переміщення</h1><p class="sub">Документи переміщення та оприбуткування · створення й підпис у вебі</p>
+ <div class="tabs" role="tablist">${Object.entries(TABS).map(([k,l])=>`<button role="tab" aria-selected="${k===t}" data-act="move-tab" data-v="${k}">${l}</button>`).join('')}</div>
+ ${t==='out'?`<div class="bar"><button class="btn pri" data-act="doc-new">Створити АЕД за накладною</button></div>`:''}${create}
+ <div class="tablewrap"><table><thead><tr><th>Документ</th><th>Тип</th><th>${t==='in'?'Відправник':'Склад / маршрут'}</th><th>Основа</th><th class="n">Кількість ЕМ</th><th>Статус</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Документів немає</td></tr>'}</tbody></table></div>`;
+}
+const diff=(q,s)=>{const a=Math.max(0,q-s),b=Math.max(0,s-q);return `<span class="pill ${a||b?'s-warn':'s-ok'}">${a}/${b}</span>`};
+function protoRows(d){
+ const f=S.pf,done=d.scanDone;let rows='';
+ d.lines.filter(l=>(!f.prod||l.a===f.prod)&&(!f.batch||l.batches.some(b=>b.b===f.batch))).forEach(l=>{
+  const bs=l.batches.filter(b=>!f.batch||b.b===f.batch),q=bs.reduce((x,b)=>x+b.q,0),s=bs.reduce((x,b)=>x+b.s,0),open=S.pf.open[l.a];
+  rows+=`<tr class="click" data-act="pf-open" data-id="${esc(l.a)}"><td><span class="chev ${open?'open':''}" aria-hidden="true"></span>${esc(l.a)}<div class="subtxt" style="margin-left:19px">SKU ${SKU[l.a]||'—'}</div></td><td class="n">${fmt(q)}</td><td class="n">${done?fmt(s):'—'}</td><td class="n">${done?diff(q,s):'—'}</td></tr>`;
+  if(open)bs.forEach(b=>{rows+=`<tr class="child"><td>Партія ${esc(b.b)}</td><td class="n">${fmt(b.q)}</td><td class="n">${done?fmt(b.s):'—'}</td><td class="n">${done?diff(b.q,b.s):'—'}</td></tr>`});
+ });
+ return rows||'<tr><td colspan="4" style="color:var(--ink2)">Нічого не знайдено</td></tr>';
+}
+function vDoc(){
+ const d=S.docs.find(x=>x.id===S.sel.doc)||S.docs[0],out=d.dir==='out',ed=out&&d.status==='Очікує сканування';
+ const kv=(l,v)=>`<div><small>${l}</small>${v}</div>`;
+ const left=`<div class="card kv"><h3 class="sec" style="margin:0 0 8px">Повідомлення на переміщення</h3>
+ ${kv('Основа',`<b>${esc(d.ref)}</b>`)}${kv('Номер повідомлення',d.msg?`<b>${esc(d.msg)}</b>`:'—')}${kv('Тип документа',`<b>${d.type}</b>`)}
+ ${d.mrn?kv('Реквізити митної декларації (MRN)',`<b>${esc(d.mrn)}</b>`)+kv('Наміри щодо ввезення товару',`<b>${esc(d.intents)}</b>`):''}
+ <h3 class="sec" style="margin:16px 0 8px">${out?'Отримувач':'Відправник'}</h3>
+ ${out?kv('Найменування',`<b>${RECV.name}</b>`)+kv('ЄДРПОУ / РНОКПП',`<b>${RECV.code}</b>`)+`<div><label class="f ${ed&&!d.obj&&d.scanDone?'missing':''}"><span class="lt">Об’єкт призначення</span>${ed?`<select data-act="obj">${opt(OBJECTS,d.obj)}</select>`:`<div class="ro">${esc(d.obj)||'—'}</div>`}</label></div>`:kv('Найменування',`<b>${esc(d.partner)}</b>`)}</div>`;
+ let sync='';
+ if(out){
+  const draft=d.status!=='Очікує сканування';
+  sync=`<div class="card" style="margin:0 0 16px"><h3 class="sec" style="margin:0 0 10px">Синхронізація з еАкциз</h3><div style="margin:0 0 12px">${badge(draft?'Синхронізовано':'Не синхронізовано')}</div>
+  ${draft?`<div class="note info">Чернетку створено в еАкцизі. Номер повідомлення: ${esc(d.msg)}.</div>`:`<div class="note">Документ не синхронізовано з еАкциз. Після завершення сканування створення чернетки документа в еАкциз доступне.</div>`}
+  <div class="bar" style="margin:0">${draft?(d.status==='Схвалено'?'':`<button class="btn demo" data-act="doc-next">Демо: відповідь еАкцизу</button>`):`<button class="btn pri" data-act="doc-draft" ${d.scanDone&&d.obj?'':'disabled'}>Створити чернетку в еАкциз</button>${d.scanDone?'':'<button class="btn demo" data-act="doc-proto">Демо: надійшов протокол сканування</button>'}`}</div>
+  ${!draft&&d.scanDone&&!d.obj?'<div class="subtxt" style="margin-top:8px">Оберіть об’єкт призначення.</div>':''}</div>`;
+ }else{
+  sync=`<div class="card" style="margin:0 0 16px"><h3 class="sec" style="margin:0 0 10px">Підписання в еАкциз</h3><div style="margin:0 0 12px">${badge(d.status)}</div>
+  <div class="bar" style="margin:0">${d.status==='Очікує сканування'?'<span style="color:var(--ink2)">Очікуємо протокол сканування.</span><button class="btn demo" data-act="doc-proto">Демо: надійшов протокол сканування</button>':d.status==='Очікує підписання'?'<button class="btn pri" data-act="doc-sign">Підписати в еАкцизі</button>':'<span style="color:var(--ink2)">Документ опрацьовано.</span>'}</div></div>`;
+ }
+ const prods=[...new Set(d.lines.map(l=>l.a))],bats=d.lines.flatMap(l=>l.batches.map(b=>b.b));
+ const proto=`<div class="card"><h3 class="sec" style="margin:0 0 10px">Протокол сканування</h3><div class="bar"><select data-act="pf-prod"><option value="">Усі продукти</option>${prods.map(x=>`<option ${x===S.pf.prod?'selected':''}>${esc(x)}</option>`).join('')}</select><select data-act="pf-batch"><option value="">Усі партії</option>${bats.map(x=>`<option ${x===S.pf.batch?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+ <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Продукція</th><th class="n">Заявлено</th><th class="n">Відскановано</th><th class="n">Недостача / надлишок</th></tr></thead><tbody>${protoRows(d)}</tbody></table></div></div>`;
+ return `${crumbs([['Переміщення','move']],d.id)}<h1>${d.id}</h1><p class="sub">${out?'Вихідне переміщення':'Вхідне переміщення'} · ${badge(d.status)}</p>
+ <div class="bar"><button class="btn" data-act="nav" data-to="move">← До списку</button></div>
+ <div class="grid2" style="grid-template-columns:minmax(300px,.75fr) minmax(0,1.4fr)">${left}<div>${sync}${proto}</div></div>`;
+}
+
+/* ---------- Деактивація (Ф2) ---------- */
+function vDeact(){
+ const D=S.deact,pr=D.protocols.map(p=>`<tr><td><input type="checkbox" data-act="deact-pick" data-id="${p.id}" ${D.sel.includes(p.id)?'checked':''} aria-label="Обрати ${p.id}"></td><td><button class="lnk mono" data-act="dp-open" data-id="${p.id}">${p.id}</button></td><td>${p.wh}</td><td class="n">${p.n}</td></tr>`).join('');
+ const n=D.protocols.filter(p=>D.sel.includes(p.id)).reduce((a,p)=>a+p.n,0);
+ const F=D.form;
+ const form=F?`<div class="grid2" style="margin-top:16px"><div class="card"><h3 style="margin:0 0 12px;font-size:16px">Нове повідомлення на деактивацію ЕМ</h3><div class="fields">
+ <label class="f">Номер повідомлення<input data-d="num" maxlength="20" value="${esc(F.num)}"><span class="hint">Не більше 20 символів</span></label>
+ <label class="f wide">Причина деактивації<textarea data-d="reason" rows="3">${esc(F.reason)}</textarea></label>
+ <label class="f wide">Скан-копії документів *<input type="file" accept="application/pdf" data-d="file"><span class="hint">pdf до 5 МБ</span></label>
+ <div class="wide">Протоколи сканування: ${D.sel.join(', ')}</div></div></div>
+ <div><div class="card sum"><h3 style="margin:0 0 10px;font-size:15px">Підсумок за повідомленням</h3><dl><dt>Усього ЕМ, що підлягають деактивації</dt><dd>${n} шт</dd></dl></div>
+ <div class="bar" style="margin-top:14px"><button class="btn" data-act="deact-cancel">Скасувати</button><button class="btn pri" data-act="deact-send" ${F.reason.trim()&&F.num.trim()?'':'disabled'}>Надіслати</button></div></div></div>`:'';
+ const ms=D.msgs.map(m=>`<tr><td class="mono">${m.id}</td><td>${esc(m.reason)}</td><td class="n">${m.n}</td><td>${badge(m.status)}</td><td>${m.status==='Надіслано'?`<button class="btn sm demo" data-act="deact-sign" data-id="${m.id}">Демо: підпис в еАкцизі</button>`:''}</td></tr>`).join('');
+ return `<h1>Деактивація ЕМ <span class="ph">Ф2</span></h1><p class="sub">Списки з протоколів сканування → повідомлення на деактивацію в еАкциз</p>
+ <h3 style="margin:0 0 8px;font-size:15px">Протоколи сканування на деактивацію</h3>
+ <div class="tablewrap"><table style="min-width:0"><thead><tr><th></th><th>Протокол</th><th>Склад</th><th class="n">ЕМ</th></tr></thead><tbody>${pr}</tbody></table></div>
+ <div class="bar" style="margin-top:12px"><button class="btn pri" data-act="deact-new" ${D.sel.length?'':'disabled'}>Сформувати повідомлення</button></div>${form}
+ <h3 style="margin:20px 0 8px;font-size:15px">Повідомлення на деактивацію</h3>
+ <div class="tablewrap"><table><thead><tr><th>Повідомлення</th><th>Причина</th><th class="n">ЕМ</th><th>Статус</th><th></th></tr></thead><tbody>${ms}</tbody></table></div>`;
+}
+function vDproto(){
+ const p=S.deact.protocols.find(x=>x.id===S.sel.dp)||S.deact.protocols[0];
+ if(!p)return `${crumbs([['Деактивація','deact']],'Протокол')}<h1>Протокол</h1><p class="sub">Протоколів немає</p>`;
+ return `${crumbs([['Деактивація','deact']],p.id)}<h1>Протокол ${p.id}</h1><p class="sub">${p.wh} · ${p.n} ЕМ</p>
+ <div class="bar"><button class="btn" data-act="nav" data-to="deact">← До списку</button></div>
+ <div class="tablewrap scroll"><table style="min-width:0"><thead><tr><th class="n">№</th><th>Код ЕМ</th><th>Статус</th></tr></thead><tbody>${codes(p.n,Number(p.id.slice(-2))*1000,()=>badge('Очікує деактивації'))}</tbody></table></div>`;
+}
+
+/* ---------- Списки для РРО ---------- */
+function vRro(){
+ const rows=S.rro.map(r=>`<tr class="click" data-act="rro-open" data-id="${r.id}"><td class="mono">${r.id}</td><td>${r.wh}</td><td class="n">${fmt(r.n)}</td><td>${r.date}</td></tr>`).join('');
+ return `<h1>Списки ЕМ для РРО</h1><p class="sub">Списки, сформовані на складі й передані на Connector</p>
+ <div class="tablewrap"><table style="min-width:0"><thead><tr><th>Список</th><th>Склад</th><th class="n">ЕМ</th><th>Створено</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function vRroD(){
+ const r=S.rro.find(x=>x.id===S.sel.rro)||S.rro[0];
+ return `${crumbs([['Списки для РРО','rro']],r.id)}<h1>Список ${r.id}</h1><p class="sub">${r.wh} · ${fmt(r.n)} ЕМ · створено ${r.date}</p>
+ <div class="bar"><button class="btn" data-act="nav" data-to="rro">← До списку</button><label class="f" style="flex-direction:row;align-items:center;gap:8px">Формат файлу<select id="rrofmt"><option>CSV</option><option>XML</option></select></label><button class="btn pri" data-act="rro-dl">Завантажити список</button></div>
+ <div class="tablewrap scroll"><table style="min-width:0"><thead><tr><th class="n">№</th><th>Код ЕМ</th><th>Статус</th></tr></thead><tbody>${codes(r.n,Number(r.id.slice(-2))*1000,i=>badge(i%17===0?'Деактивовано':'Активовано'))}</tbody></table></div>`;
+}
+
+/* ---------- Довідники, адміністрування ---------- */
+function vRefs(){
+ const t=S.tab.refs,T={prod:'Каталог продукції',obj:"Довідник об'єктів",con:'Контракти і контрагенти'};
+ let body='';
+ if(t==='con'){
+  const rows=CPTY.map(c=>{const o=S.openCp[c.n],k=c.c.length;return `<tr class="click" data-act="cp-toggle" data-id="${esc(c.n)}"><td><span class="chev ${o?'open':''}" aria-hidden="true"></span><b>${esc(c.n)}</b></td><td>${k} ${plural(k,'контракт','контракти','контрактів')}</td><td></td></tr>`+(o?c.c.map(x=>`<tr class="child"><td>${esc(x[0])}</td><td></td><td>${x[1]}</td></tr>`).join(''):'')}).join('');
+  body=`<table style="min-width:0"><thead><tr><th>Контрагент / Номер контракту</th><th>Контракти</th><th>Діє до</th></tr></thead><tbody>${rows}</tbody></table>`;
+ }else{
+  const D={prod:[['Назва','Штрихкод','SKU','УКТ ЗЕД','Місткість, л'],[['Горілка «Тест» 0,5 л','4820000000011',SKU['Горілка «Тест» 0,5 л'],'2208 60 11 00','0,500'],['Горілка «Тест» 0,7 л','4820000000028',SKU['Горілка «Тест» 0,7 л'],'2208 60 11 00','0,700'],['Настоянка «Тест» 0,5 л','4820000000035',SKU['Настоянка «Тест» 0,5 л'],'2208 90 56 00','0,500'],['Бренді «Зразок» 0,7 л','4820000000042',SKU['Бренді «Зразок» 0,7 л'],'2208 20 40 00','0,700']]],
+  obj:[['Об’єкт','Тип','Регіон','WMS'],[['Завод 1','Виробництво','Київська обл.','1С ERP'],['Склад Львів-1','Склад','Львівська обл.','Tokan'],['Склад Харків-1','Склад','Харківська обл.','1С WMS'],['Склад Київ-3','Склад','м. Київ','Tokan']]]}[t];
+  body=`<table style="min-width:0"><thead><tr>${D[0].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${D[1].map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ }
+ return `<h1>Довідники</h1><p class="sub">Спільні для виробництва й імпорту</p><div class="tabs" role="tablist">${Object.entries(T).map(([k,l])=>`<button role="tab" aria-selected="${k===t}" data-act="refs-tab" data-v="${k}">${l}</button>`).join('')}</div>
+ <div class="tablewrap">${body}</div>`;
+}
+function vAdmin(){
+ const cols=['Виробництво','Переміщення','Імпорт','Довідники','Адміністрування'];
+ return `<h1>Адміністрування</h1><p class="sub">Рольова модель (RBAC) на основі permission-груп</p>
+ <div class="tablewrap"><table><thead><tr><th>Роль</th><th>Група доступу</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${S.roles.map((r,i)=>`<tr><td>${r.r}</td><td class="mono">${r.g}</td>${r.p.map((v,j)=>`<td><input type="checkbox" data-act="role" data-i="${i}" data-j="${j}" ${v?'checked':''} aria-label="${r.r}: ${cols[j]}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- Рендер ---------- */
+function render(){
+ const r=route();
+ renderNav();
+ const V={orders:vOrders,po:vPo,ship:vShip,move:vMove,doc:vDoc,deact:vDeact,dproto:vDproto,rro:vRro,'rro-d':vRroD,refs:vRefs,admin:vAdmin};
+ $('#main').innerHTML=V[r]();
+ const h=$('#main h1');$('#ptitle').innerHTML=h?h.innerHTML:'';if(h)h.remove();
+}
+
+/* ---------- Події ---------- */
+let seq=500;
+const curPo=()=>S.pos.find(x=>x.po===S.sel.po)||S.pos[0];
+const curDoc=()=>S.docs.find(x=>x.id===S.sel.doc)||S.docs[0];
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.prof'))$('#pmenu').hidden=true;
+ const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id,v=el.dataset.v;
+ if(el.tagName==='SELECT'||el.tagName==='INPUT'&&el.type!=='checkbox')return;
+ switch(a){
+  case 'menu':$('#pmenu').hidden=!$('#pmenu').hidden;return;
+  case 'logout':$('#pmenu').hidden=true;toast('Демо: вихід із системи');return;
+  case 'lang':document.querySelectorAll('[data-act=lang]').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));toast(v==='en'?'Демо: переклад інтерфейсу на англійську не реалізовано в прототипі, показано лише перемикач.':'Мова інтерфейсу: українська');return;
+  case 'nav':go(el.dataset.to);break;
+  case 'ord-tab':S.tab.ord=v;break;
+  case 'ship-open':S.sel.ship=id;go('ship');break;
+  case 'po-open':{S.sel.po=id;const p=curPo();if(p.ship)S.sel.ship=p.ship;S.rejOpen=false;go('po');break}
+  case 'po-sign':{const p=curPo();p.status='Підписано';p.msgs=[{no:'AA15-2026-00'+(2200+seq++%90),n:p.ordered,status:'Підписано'}];toast('Демо: перехід до чернетки в еАкцизі для підпису. Статус: Підписано');break}
+  case 'po-next':{const p=curPo();if(p.stage===0){if(p.status==='Підписано'){p.status='Схвалено';p.stage=1;p.msgs.forEach(m=>m.status='Схвалено')}}else p.stage=Math.min(7,p.stage+1);break}
+  case 'po-dl':toast('Файл з УІ сформовано (демо)');break;
+  case 'rej-toggle':S.rejOpen=!S.rejOpen;break;
+  case 'move-tab':S.tab.move=v;S.docNew=null;break;
+  case 'doc-open':S.sel.doc=id;S.pf={prod:'',batch:'',open:{}};go('doc');break;
+  case 'pf-open':S.pf.open[id]=!S.pf.open[id];break;
+  case 'doc-new':S.docNew={wb:'',type:''};break;
+  case 'doc-new-x':S.docNew=null;break;
+  case 'doc-new-ok':{const N=S.docNew,w=WAYBILLS.find(x=>x.id===N.wb),nid='АЕД-0'+(413+seq++%50);
+   S.docs.unshift({id:nid,dir:'out',type:N.type,partner:w.to,ref:w.id,status:'Очікує сканування',scanDone:false,msg:'',obj:'',lines:w.lines.map((l,i)=>L(l[0],[['П-26-'+nid.slice(-4)+'-'+(i+1),l[1],0]]))});S.docNew=null;toast('АЕД створено, очікує сканування.');break}
+  case 'doc-proto':{const d=curDoc();d.lines.forEach((l,i)=>l.batches.forEach((b,j)=>{b.s=(d.dir==='out'&&i===0&&j===0&&b.q>100)?b.q-50:b.q}));d.scanDone=true;if(d.dir==='in')d.status='Очікує підписання';toast('Демо: протокол сканування надійшов');break}
+  case 'doc-draft':{const d=curDoc();d.status='Чернетка';d.msg='AA15-2026-00'+(2200+seq++%90);toast('Чернетку створено в еАкцизі');break}
+  case 'doc-next':{const d=curDoc();d.status=d.status==='Чернетка'?'Підписано':'Схвалено';toast('еАкциз: '+d.status.toLowerCase());break}
+  case 'doc-sign':curDoc().status='Підписано отримувачем';toast('Демо: перехід до документа в еАкцизі. Статус: Підписано отримувачем');break;
+  case 'deact-pick':{const s=S.deact.sel,i=s.indexOf(id);i<0?s.push(id):s.splice(i,1);break}
+  case 'dp-open':S.sel.dp=id;go('dproto');break;
+  case 'deact-new':S.deact.form={num:'ДЕА-'+(5+S.deact.msgs.length),reason:''};break;
+  case 'deact-cancel':S.deact.form=null;break;
+  case 'deact-send':{const D_=S.deact,n=D_.protocols.filter(p=>D_.sel.includes(p.id)).reduce((x,p)=>x+p.n,0);D_.msgs.unshift({id:D_.form.num,reason:D_.form.reason,n,status:'Надіслано'});D_.protocols=D_.protocols.filter(p=>!D_.sel.includes(p.id));D_.sel=[];D_.form=null;toast('Надіслано в еАкциз');break}
+  case 'deact-sign':S.deact.msgs.find(m=>m.id===id).status='Схвалено';toast('еАкциз: схвалено');break;
+  case 'rro-open':S.sel.rro=id;go('rro-d');break;
+  case 'rro-dl':toast('Файл '+$('#rrofmt').value+' сформовано (демо)');break;
+  case 'refs-tab':S.tab.refs=v;break;
+  case 'cp-toggle':S.openCp[id]=!S.openCp[id];break;
+  case 'role':S.roles[+el.dataset.i].p[+el.dataset.j]=el.checked?1:0;return;
+  default:return;
+ }
+ render();
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.act==='wb'){S.docNew.wb=el.value;render()}
+ else if(el.dataset.act==='aedtype'){S.docNew.type=el.value;render()}
+ else if(el.dataset.act==='obj'){curDoc().obj=el.value;render()}
+ else if(el.dataset.act==='pf-prod'){S.pf.prod=el.value;render()}
+ else if(el.dataset.act==='pf-batch'){S.pf.batch=el.value;render()}
+ else if(el.dataset.pf){setPf(el);render()}
+ else if(el.dataset.d==='file'){toast(el.files[0]?'Файл додано: '+el.files[0].name:'')}
+});
+function setPf(el){const p=curPo(),k=el.dataset.pf;if(k==='impQty'){p.impQty=el.value;p.ordered=Number(el.value)||0}else p.f[k]=el.value}
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.dataset.pf){setPf(el);const b=$('#po-sign');if(b)b.disabled=!poValid(curPo())}
+ else if(el.dataset.d&&el.dataset.d!=='file'){S.deact.form[el.dataset.d]=el.value;const b=document.querySelector('[data-act=deact-send]');if(b)b.disabled=!(S.deact.form.reason.trim()&&S.deact.form.num.trim())}
+});
+addEventListener('hashchange',render);
+render();
+
+</script>
+</body>
+</html>
